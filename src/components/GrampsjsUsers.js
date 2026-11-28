@@ -181,7 +181,7 @@ export class GrampsjsUsers extends GrampsjsTableBase {
                   ? html`
                       <md-icon-button
                         class="edit"
-                        aria-label="${this._('Invitation link')}"
+                        aria-label="${this._('Sign-in link')}"
                         @click="${() =>
                           fireEvent(this, 'user:invited', obj.name)}"
                         id="button-invite-${index}"
@@ -194,7 +194,7 @@ export class GrampsjsUsers extends GrampsjsTableBase {
                         ></grampsjs-icon>
                       </md-icon-button>
                       <grampsjs-tooltip for="button-invite-${index}">
-                        ${this._('Invitation link')}
+                        ${this._('Sign-in link')}
                       </grampsjs-tooltip>
                     `
                   : ''}
@@ -366,12 +366,12 @@ export class GrampsjsUsers extends GrampsjsTableBase {
     return html`
       <md-dialog open @cancel="${e => e.preventDefault()}">
         <span slot="headline"
-          >${this._('Invitation link')} &ndash; ${username}</span
+          >${this._('Sign-in link')} &ndash; ${username}</span
         >
         <div slot="content" class="invite">
           <p>
             ${this._(
-              'With this link, the user sets their own password. It works once and is valid until %s.',
+              'With this link, the user signs in once and can then add a passkey. It works once and is valid until %s.',
               expires
             )}
           </p>
@@ -380,7 +380,7 @@ export class GrampsjsUsers extends GrampsjsTableBase {
             <md-filled-text-field
               readonly
               id="invite-url"
-              label="${this._('Invitation link')}"
+              label="${this._('Sign-in link')}"
               .value="${invite.url}"
               @focus="${e => e.target.select()}"
             ></md-filled-text-field>
@@ -397,7 +397,7 @@ export class GrampsjsUsers extends GrampsjsTableBase {
           <p class="hint">${emailNote}</p>
           <p class="hint">
             ${this._(
-              'Share the link only with this user: whoever opens it can set the password.'
+              'Share the link only with this user: whoever opens it is signed in as them.'
             )}
           </p>
         </div>

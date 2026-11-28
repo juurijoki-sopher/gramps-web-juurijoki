@@ -1,17 +1,14 @@
-"""Invitations: new users set their own password.
+"""Invitations and recovery links: one-time links that sign a user in.
 
 Whoever adds a user does not give them a password. The account is created
-with a random password nobody sees, and the user gets a link to set their
-own: POST /api/juurijoki/invites/<user_name>/ returns the link, and sends it
-by e-mail as well, in Finnish and English, when the server has an e-mail
-account configured.
+with a random password nobody sees, and POST /api/juurijoki/invites/<name>/
+returns a login link (see passwordless.py), valid for 7 days, which signs
+the user in once; the page it opens then offers to add a passkey. With an
+e-mail account set up, the link is also sent to the user, in Finnish and
+English. An administrator creates a link the same way for a user who has
+lost their passkey and cannot get e-mail.
 
-The link carries the API's own password reset token, valid for 7 days
-instead of the hour of a "forgot password" link. Like that one, it works
-only once: the token holds the hash of the current password, so setting a
-password ends it. The page it opens is the frontend's /set-password.
-
-A link lets its holder set the password, so only someone with a higher role
+A link signs its holder in as the user, so only someone with a higher role
 than the user may create one, as for setting another user's password in
 Gramps Web API.
 """
@@ -19,7 +16,7 @@ Gramps Web API.
 import datetime
 
 from flask import Flask, current_app, jsonify, request
-from flask_jwt_extended import create_access_token, verify_jwt_in_request
+from flask_jwt_extended import verify_jwt_in_request
 from gramps_webapi.api.auth import has_permissions
 from gramps_webapi.api.resources.user import abort_unless_lower_role
 from gramps_webapi.api.util import (
@@ -28,15 +25,10 @@ from gramps_webapi.api.util import (
     get_tree_from_jwt,
     send_email,
 )
-from gramps_webapi.auth import get_guid, get_pwhash, get_tree, get_user_details
-from gramps_webapi.auth.const import (
-    CLAIM_LIMITED_SCOPE,
-    PERM_ADD_OTHER_TREE_USER,
-    PERM_EDIT_OTHER_USER,
-    SCOPE_RESET_PW,
-)
-from gramps_webapi.auth.oidc_helpers import is_local_auth_disabled
+from gramps_webapi.auth import get_guid, get_tree, get_user_details
+from gramps_webapi.auth.const import PERM_ADD_OTHER_TREE_USER, PERM_EDIT_OTHER_USER
 
+from .passwordless import create_login_token, login_link_url
 from .userlinks import MSG_LINK_FIRST, get_link
 
 INVITES_PATH = "/api/juurijoki/invites/"
@@ -56,11 +48,6 @@ def email_configured():
     ) not in (None, "", "localhost")
 
 
-def invite_url(token):
-    base_url = (get_config("BASE_URL") or "").rstrip("/")
-    return f"{base_url}/set-password?token={token}"
-
-
 # Both languages in every invitation: the recipient's language is not known
 # when it is sent. The page the link opens follows their browser.
 INVITE_SUBJECT = "Kutsu sukupuuhun / Invitation to the family tree"
@@ -75,7 +62,8 @@ def invite_email_body(full_name, user_name, url):
         f"{fi_greeting}\n\n"
         "sinulle on luotu käyttäjätunnus sukupuuhun.\n\n"
         f"Käyttäjätunnus: {user_name}\n\n"
-        "Aseta oma salasanasi tästä linkistä:\n"
+        "Kirjaudu sisään tästä linkistä. Sen jälkeen voit luoda itsellesi "
+        "pääsyavaimen (passkey), jolla kirjaudut jatkossa ilman salasanaa:\n"
         f"{url}\n\n"
         "Linkki on voimassa 7 vuorokautta ja toimii vain kerran. "
         "Jos se ehtii vanhentua, pyydä uusi linkki ylläpitäjältä.\n\n"
@@ -83,7 +71,8 @@ def invite_email_body(full_name, user_name, url):
         f"{en_greeting}\n\n"
         "a user account has been created for you in the family tree.\n\n"
         f"User name: {user_name}\n\n"
-        "Set your own password with this link:\n"
+        "Sign in with this link. You can then add a passkey, with which you "
+        "sign in from then on without a password:\n"
         f"{url}\n\n"
         "The link is valid for 7 days and works only once. "
         "If it expires, ask the administrator for a new link.\n"
@@ -92,9 +81,6 @@ def invite_email_body(full_name, user_name, url):
 
 def _create_invite(user_name):
     verify_jwt_in_request()
-    if is_local_auth_disabled():
-        # the link sets a password, which no one could then sign in with
-        abort_with_message(405, "Local authentication is disabled")
     if not has_permissions({PERM_EDIT_OTHER_USER}):
         abort_with_message(403, "Forbidden")
     try:
@@ -108,15 +94,8 @@ def _create_invite(user_name):
     if not is_admin and get_link(user_id) is None:
         abort_with_message(422, MSG_LINK_FIRST)
 
-    token = create_access_token(
-        identity=user_id,
-        additional_claims={
-            "old_hash": get_pwhash(user_name),
-            CLAIM_LIMITED_SCOPE: SCOPE_RESET_PW,
-        },
-        expires_delta=VALID_FOR,
-    )
-    url = invite_url(token)
+    token = create_login_token(user_id, "invite", VALID_FOR)
+    url = login_link_url(token, "invite")
     expires = datetime.datetime.now(datetime.timezone.utc) + VALID_FOR
 
     email_sent = False

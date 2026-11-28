@@ -39,6 +39,10 @@ COPY railway/addons/FilterRules.addon.tgz /tmp/FilterRules.addon.tgz
 RUN mkdir -p /opt/gramps-addons \
     && tar -xzf /tmp/FilterRules.addon.tgz -C /opt/gramps-addons \
     && rm /tmp/FilterRules.addon.tgz
+# WebAuthn for passkey sign-in (railway/juurijoki/passwordless.py), pinned
+RUN pip install --no-cache-dir webauthn==3.0.1 cbor2==6.3.0 pyOpenSSL==26.4.0 \
+    pyasn1==0.6.5 pyasn1-modules==0.4.2
+
 # Juurijoki additions, wrapped around the API app without changing it: user
 # accounts are linked to people in the tree (see juurijoki/userlinks.py)
 COPY railway/juurijoki /opt/juurijoki/juurijoki

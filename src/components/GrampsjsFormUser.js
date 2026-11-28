@@ -143,7 +143,7 @@ class GrampsjsFormUser extends GrampsjsAppStateMixin(LitElement) {
       ></grampsjs-form-select-object-list>
       <p class="person-hint">
         ${this._(
-          'The user sets their own password with an invitation link, which you get after saving.'
+          'The user signs in with a sign-in link, which you get after saving, and then adds a passkey.'
         )}
       </p>
     `

@@ -14,6 +14,7 @@ import '../components/GrampsjsTaskProgressIndicator.js'
 import '../components/GrampsjsTreeQuotas.js'
 import '../components/GrampsjsHelpButton.js'
 import '../components/GrampsjsEmailSettings.js'
+import '../components/GrampsjsSignInSettings.js'
 
 import {fireEvent, makeHandle} from '../util.js'
 import {dispatchErrorMessage} from '../taskResponse.js'
@@ -598,6 +599,16 @@ export class GrampsjsViewAdminSettings extends GrampsjsView {
               <grampsjs-email-settings
                 .appState="${this.appState}"
               ></grampsjs-email-settings>
+            </grampsjs-collapsible-section>
+            <grampsjs-collapsible-section
+              heading="${this._('Sign-in methods')}"
+              description="${this._(
+                'Passkeys, sign-in links and password sign-in'
+              )}"
+            >
+              <grampsjs-sign-in-settings
+                .appState="${this.appState}"
+              ></grampsjs-sign-in-settings>
             </grampsjs-collapsible-section>
           `
         : ''}

@@ -19,6 +19,12 @@ import {
 } from '../api.js'
 import {fireEvent} from '../util.js'
 import {passwordPageLang, pwText} from '../passwordPages.js'
+import {
+  apiAuthConfig,
+  passkeysSupported,
+  postJson,
+  signInWithPasskey,
+} from '../passkeys.js'
 import {GrampsjsAppStateMixin} from '../mixins/GrampsjsAppStateMixin.js'
 
 // What to tell after a failed reset request, by the response's status
@@ -204,6 +210,25 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
           margin-top: 2em;
           margin-bottom: 2em;
         }
+
+        .passwordless {
+          display: flex;
+          flex-direction: column;
+          gap: var(--grampsjs-space-2);
+          margin-bottom: var(--grampsjs-space-2);
+        }
+
+        .passwordless md-filled-button,
+        .passwordless md-filled-tonal-button {
+          width: 100%;
+        }
+
+        p.or {
+          text-align: center;
+          color: var(--grampsjs-text-secondary-color);
+          font-size: var(--grampsjs-font-size-sm);
+          margin: var(--grampsjs-space-3) 0;
+        }
       `,
     ]
   }
@@ -218,6 +243,11 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
       _loggingIn: {type: Boolean},
       _oidcProvider: {type: String},
       _registrationEnabled: {type: Boolean},
+      // which sign-in methods the server offers (passwordless.py)
+      _authConfig: {type: Object},
+      _linkMode: {type: Boolean},
+      _linkSent: {type: Boolean},
+      _passkeyBusy: {type: Boolean},
     }
   }
 
@@ -232,6 +262,10 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
     this._oidcProvider = ''
     // undefined while loading, null when the server does not say
     this._registrationEnabled = undefined
+    this._authConfig = null
+    this._linkMode = false
+    this._linkSent = false
+    this._passkeyBusy = false
     this._boundHandlePageShow = this._handlePageShow.bind(this)
   }
 
@@ -264,6 +298,9 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
   async connectedCallback() {
     super.connectedCallback()
     window.addEventListener('pageshow', this._boundHandlePageShow)
+    apiAuthConfig().then(config => {
+      this._authConfig = config
+    })
     const config = await apiGetOIDCConfig()
     if (!config.error) {
       this.oidcConfig = config
@@ -300,7 +337,144 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
     if (this.resetpw) {
       return this._renderResetPw()
     }
+    if (this._linkMode) {
+      return this._renderLoginLink()
+    }
     return this._renderLogin()
+  }
+
+  get _passwordLogin() {
+    // until the server has answered, and on servers without the passwordless
+    // additions, the password form stays
+    return this._authConfig?.password_login !== false
+  }
+
+  _renderPasswordless() {
+    const passkeys = this._authConfig?.passkeys && passkeysSupported()
+    const link = this._authConfig?.login_link_email
+    if (!passkeys && !link) return ''
+    return html`
+      <div class="passwordless">
+        ${passkeys
+          ? html`<md-filled-button
+              class="passkey"
+              ?disabled="${this._passkeyBusy}"
+              @click="${this._submitPasskey}"
+            >
+              ${this._passkeyBusy
+                ? html`<md-circular-progress
+                    slot="icon"
+                    indeterminate
+                  ></md-circular-progress>`
+                : ''}
+              ${this._('Sign in with a passkey')}
+            </md-filled-button>`
+          : ''}
+        ${link
+          ? html`<md-filled-tonal-button
+              @click="${() => {
+                this._linkMode = true
+                this._linkSent = false
+              }}"
+            >
+              ${this._('E-mail me a sign-in link')}
+            </md-filled-tonal-button>`
+          : ''}
+      </div>
+      ${this._passwordLogin ? html`<p class="or">${this._('or')}</p>` : ''}
+    `
+  }
+
+  _renderLoginLink() {
+    return html`
+      <div id="login-container">
+        <form id="login-form" @submit="${this._submitLoginLink}">
+          <h2>${this._('E-mail me a sign-in link')}</h2>
+          ${this._linkSent
+            ? html`<p class="success">
+                <grampsjs-icon
+                  path="${mdiCheckCircle}"
+                  color="currentColor"
+                ></grampsjs-icon
+                ><br />
+                ${this._(
+                  'If the user name exists and has an e-mail address, a sign-in link has been sent to it. The link is valid for 15 minutes.'
+                )}
+              </p>`
+            : html`
+                <p class="reset-hint">
+                  ${this._(
+                    'Enter your username. A one-time sign-in link will be sent to the e-mail address of the account.'
+                  )}
+                </p>
+                <div class="text-field-wrapper">
+                  <input
+                    id="link-username"
+                    name="username"
+                    type="text"
+                    autocomplete="username"
+                    autocapitalize="off"
+                    placeholder=" "
+                  />
+                  <label for="link-username">${this._('Username')}</label>
+                </div>
+                <md-filled-button type="submit" style="width: 100%;">
+                  ${this._('Send the link')}
+                </md-filled-button>
+              `}
+          <p class="reset-link">
+            <span
+              class="link"
+              @click="${() => {
+                this._linkMode = false
+              }}"
+              >${this._('Back to login')}</span
+            >
+          </p>
+        </form>
+      </div>
+    `
+  }
+
+  async _submitLoginLink(e) {
+    e?.preventDefault()
+    const username = this.shadowRoot.getElementById('link-username')?.value
+    if (!username) {
+      this._showError(this._('Enter your username.'))
+      return
+    }
+    const res = await postJson('/api/juurijoki/login-link/', {
+      username,
+      lang: this.appState?.i18n?.lang || passwordPageLang(),
+    })
+    if (res.status === 201) {
+      this._linkSent = true
+    } else if (res.status === 429) {
+      this._showError(this._('Too many attempts. Wait a moment and try again.'))
+    } else if (res.status === 503) {
+      this._showError(this._('The server cannot send e-mail.'))
+    } else {
+      this._showError(
+        res.status
+          ? this._(
+              'The e-mail could not be sent. Try again later or contact the administrator.'
+            )
+          : this._('No connection to the server. Try again.')
+      )
+    }
+  }
+
+  async _submitPasskey() {
+    if (this._passkeyBusy) return
+    this._passkeyBusy = true
+    const res = await signInWithPasskey()
+    if (res.status === 200) {
+      document.location.href = '/'
+      return
+    }
+    this._passkeyBusy = false
+    if (res.status === 'cancelled') return
+    this._showError(this._(res.message || 'The passkey could not be verified.'))
   }
 
   _renderLogin() {
@@ -315,7 +489,8 @@ class GrampsjsLogin extends GrampsjsAppStateMixin(LitElement) {
           @keydown="${this._handleFormKeydown}"
         >
           <h2>${this._('Log in to Gramps Web')}</h2>
-          ${localAuthDisabled
+          ${this._renderPasswordless()}
+          ${localAuthDisabled || !this._passwordLogin
             ? ''
             : html`
                 <div class="text-field-wrapper">

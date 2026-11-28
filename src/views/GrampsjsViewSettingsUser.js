@@ -12,6 +12,8 @@ import '../components/GrampsjsFormSelectObjectList.js'
 import {userRoles} from '../components/GrampsjsFormUser.js'
 import '../components/GrampsjsIcon.js'
 import '../components/GrampsjsOidcAccounts.js'
+import '../components/GrampsjsPasskeys.js'
+import {apiAuthConfig} from '../passkeys.js'
 import '../components/GrampsjsShareUrl.js'
 import '../components/GrampsjsSysinfo.js'
 import '../components/GrampsjsTaskProgressIndicator.js'
@@ -88,6 +90,7 @@ export class GrampsjsViewSettingsUser extends GrampsjsView {
       _tokenCopied: {type: Boolean},
       _localAuthDisabled: {type: Boolean},
       _hasLinkedAccount: {type: Boolean},
+      _authConfig: {type: Object},
     }
   }
 
@@ -98,6 +101,7 @@ export class GrampsjsViewSettingsUser extends GrampsjsView {
     this._langLoading = false
     this._tokenCopied = false
     this._localAuthDisabled = false
+    this._authConfig = null
     this._hasLinkedAccount = false
   }
 
@@ -137,7 +141,9 @@ export class GrampsjsViewSettingsUser extends GrampsjsView {
 
         <h3>${this._('Change E-mail')}</h3>
         ${this.renderChangeEmail()}
-        ${this._localAuthDisabled
+        <h3>${this._('Passkeys')}</h3>
+        <grampsjs-passkeys .appState="${this.appState}"></grampsjs-passkeys>
+        ${this._localAuthDisabled || this._authConfig?.password_login === false
           ? ''
           : html`
               <h3>${this._('Change password')}</h3>
@@ -222,6 +228,9 @@ export class GrampsjsViewSettingsUser extends GrampsjsView {
       this._fetchOwnUserDetails()
     }
     this._fetchAuthConfig()
+    apiAuthConfig().then(config => {
+      this._authConfig = config
+    })
   }
 
   update(changed) {

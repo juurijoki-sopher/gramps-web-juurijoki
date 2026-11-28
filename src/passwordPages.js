@@ -6,6 +6,20 @@ the app, as the person may not be signed in.
 */
 
 const FI = {
+  'This account is disabled.': 'Tämä tunnus on poistettu käytöstä.',
+  'Sign-in link': 'Kirjautumislinkki',
+  'Signing in…': 'Kirjaudutaan…',
+  'Passkey added': 'Pääsyavain lisätty',
+  'From now on, sign in with "Sign in with a passkey" on this device.':
+    'Kirjaudu jatkossa tällä laitteella valitsemalla "Kirjaudu pääsyavaimella".',
+  Continue: 'Jatka',
+  'You are signed in': 'Olet kirjautunut sisään',
+  'Add a passkey to sign in next time with your fingerprint, face or device PIN, without a password or a link.':
+    'Lisää pääsyavain (passkey), niin kirjaudut ensi kerralla sormenjäljellä, kasvoilla tai laitteen PIN-koodilla ilman salasanaa tai linkkiä.',
+  'Add a passkey': 'Lisää pääsyavain',
+  Later: 'Myöhemmin',
+  'The passkey could not be added. You can add it later in your settings.':
+    'Pääsyavainta ei voitu lisätä. Voit lisätä sen myöhemmin asetuksistasi.',
   'Lost your password?': 'Unohtuiko salasana?',
   'Enter your username. A link to set a new password will be sent to the e-mail address of the account.':
     'Kirjoita käyttäjätunnuksesi. Tilin sähköpostiosoitteeseen lähetetään linkki, jolla voit asettaa uuden salasanan.',
