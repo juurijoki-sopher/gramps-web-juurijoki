@@ -54,6 +54,7 @@ import './components/GrampsjsIcon.js'
 import './components/GrampsjsFormRegister.js'
 import './components/GrampsjsLogin.js'
 import './components/GrampsjsSetPassword.js'
+import './components/GrampsjsLoginLink.js'
 import {
   DRAWER_EXPANDED,
   DRAWER_MODAL,
@@ -88,6 +89,7 @@ const NO_PULL_PAGES = [
   'login',
   'firstrun',
   'set-password',
+  'login-link',
 ]
 
 const MINIMUM_API_VERSION = '3.17.0'
@@ -586,6 +588,10 @@ export class GrampsJs extends LitElement {
         return this._renderNoConn()
       case 'register':
         return this._renderRegister()
+      case 'login-link':
+        return html`<grampsjs-login-link
+          .appState="${this.appState}"
+        ></grampsjs-login-link>`
       case 'set-password':
         return html`<grampsjs-set-password
           .appState="${this.appState}"

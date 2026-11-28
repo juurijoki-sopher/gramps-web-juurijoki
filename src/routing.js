@@ -34,6 +34,10 @@ export function selectPreReadyView(
   if (page === 'set-password' && loadingState !== LOADING_STATE_INITIAL) {
     return {view: 'set-password'}
   }
+  // a login link signs in, whether someone is signed in on this device or not
+  if (page === 'login-link' && loadingState !== LOADING_STATE_INITIAL) {
+    return {view: 'login-link'}
+  }
   switch (loadingState) {
     case LOADING_STATE_INITIAL:
       return {view: 'initial'}
